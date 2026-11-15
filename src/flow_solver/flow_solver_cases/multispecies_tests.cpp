@@ -539,7 +539,11 @@ void MultispeciesTests<dim, nspecies, nstate>::compute_unsteady_data_and_write_t
     current_volume_term = this->get_volume_term(); // no overintegration
     if (current_iteration == 0)  initial_volume_term = current_volume_term;
 
-    double pressure_l2_error = calculate_pressure_l2_error(dg, this->all_param.flow_solver_param.poly_degree);
+    using flow_case_enum = Parameters::FlowSolverParam::FlowCaseType;
+    flow_case_enum flow_case_type = this->all_param.flow_solver_param.flow_case_type;
+    double pressure_l2_error = 0.0;
+    if (flow_case_type == flow_case_enum::multi_species_smooth_interface)
+        pressure_l2_error = calculate_pressure_l2_error(dg, this->all_param.flow_solver_param.poly_degree);
     if (this->mpi_rank == 0) {
 
         unsteady_data_table->add_value("iteration", current_iteration);
@@ -559,8 +563,10 @@ void MultispeciesTests<dim, nspecies, nstate>::compute_unsteady_data_and_write_t
         unsteady_data_table->set_scientific("current_volume_term", false);
         this->add_value_to_data_table(current_volume_term-initial_volume_term,"change_in_volume_term",unsteady_data_table);
         unsteady_data_table->set_scientific("change_in_volume_term", false);
-        this->add_value_to_data_table(pressure_l2_error,"pressure_l2_error",unsteady_data_table);
-        unsteady_data_table->set_scientific("pressure_l2_error", false);
+        if (flow_case_type == flow_case_enum::multi_species_smooth_interface) {
+            this->add_value_to_data_table(pressure_l2_error,"pressure_l2_error",unsteady_data_table);
+            unsteady_data_table->set_scientific("pressure_l2_error", false);
+        }
         // Write to file
         if(do_write_unsteady_data_table_file){
             std::ofstream unsteady_data_table_file(this->unsteady_data_table_filename_with_extension);
@@ -580,7 +586,8 @@ void MultispeciesTests<dim, nspecies, nstate>::compute_unsteady_data_and_write_t
         //             << "    KE-KE_0:  " << current_kinetic_energy-initial_kinetic_energy;
         // this->pcout << "    Current Volume Term:  " << current_volume_term
         //             << "    Change in Volume Term:  " << current_volume_term-initial_volume_term;
-        this->pcout << "    Current Pressure L2 Error:  " << pressure_l2_error;
+        if (flow_case_type == flow_case_enum::multi_species_smooth_interface)
+            this->pcout << "    Current Pressure L2 Error:  " << pressure_l2_error;
         this->pcout << std::endl;
     }
 

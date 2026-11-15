@@ -1,6 +1,7 @@
 #include "rrk_ode_solver_base.h"
 #include "physics/euler.h"
 #include "physics/physics_factory.h"
+#include "physics/model_factory.h"
 
 namespace PHiLiP {
 namespace ODE {
@@ -32,7 +33,7 @@ dealii::LinearAlgebra::distributed::Vector<double> RKNumEntropy<dim,nspecies,rea
         std::shared_ptr<DGBase<dim,nspecies,real,MeshType>> dg) const
 {
     // hard-code nstate for Euler/NS - ODESolverFactory has already ensured that we use Euler/NS
-    const unsigned int nstate = dim + 2;
+    const unsigned int nstate = dim + nspecies + 1;
     // Currently only implemented for constant p
     const unsigned int poly_degree = dg->get_max_fe_degree();
     if (poly_degree != dg->get_min_fe_degree()){
@@ -41,10 +42,8 @@ dealii::LinearAlgebra::distributed::Vector<double> RKNumEntropy<dim,nspecies,rea
     }
     
     // Select Euler physics. ODESolverFactory has already ensured that we are using Euler orSelect Euler physics. ODESolverFactory has already ensured that we are using Euler or NS, which both use the same entropy variable computation.
-    PHiLiP::Parameters::AllParameters parameters_using_euler_pde_type = *(dg->all_parameters);
-    parameters_using_euler_pde_type.pde_type = Parameters::AllParameters::PartialDifferentialEquation::euler;
-    std::shared_ptr < Physics::Euler<dim, nspecies, dim+2, double > > euler_physics = std::dynamic_pointer_cast<Physics::Euler<dim,nspecies,dim+2,double>>(
-                Physics::PhysicsFactory<dim,nspecies,dim+2,double>::create_Physics(&parameters_using_euler_pde_type));
+    std::shared_ptr < Physics::ModelBase<dim, nspecies, nstate, real > > pde_model_double = Physics::ModelFactory<dim, nspecies, dim+nspecies+1, real>::create_Model(dg->all_parameters);
+    std::shared_ptr < Physics::PhysicsBase<dim, nspecies, dim+nspecies+1, real > > pde_physics = Physics::PhysicsFactory<dim, nspecies, dim+nspecies+1, real>::create_Physics(dg->all_parameters, pde_model_double);
 
     const unsigned int n_dofs_cell = dg->fe_collection[poly_degree].dofs_per_cell;
     const unsigned int n_quad_pts = dg->volume_quadrature_collection[poly_degree].size();
@@ -85,7 +84,7 @@ dealii::LinearAlgebra::distributed::Vector<double> RKNumEntropy<dim,nspecies,rea
                 soln_state[istate] = soln_at_q[istate][iquad];
             }
 
-            std::array<double,nstate> entropy_var = euler_physics->compute_entropy_variables(soln_state);
+            std::array<double,nstate> entropy_var = pde_physics->compute_entropy_variables(soln_state);
 
             for(unsigned int istate=0; istate<nstate; istate++){
                 if(iquad==0)
@@ -166,12 +165,10 @@ real RKNumEntropy<dim,nspecies,real,MeshType>::compute_FR_entropy_contribution(c
     return entropy_contribution;
 }
 
-#if PHILIP_SPECIES==1
-    template class RKNumEntropy<PHILIP_DIM, PHILIP_SPECIES, double, dealii::Triangulation<PHILIP_DIM> >;
-    template class RKNumEntropy<PHILIP_DIM, PHILIP_SPECIES, double, dealii::parallel::shared::Triangulation<PHILIP_DIM> >;
-    #if PHILIP_DIM != 1
-        template class RKNumEntropy<PHILIP_DIM, PHILIP_SPECIES, double, dealii::parallel::distributed::Triangulation<PHILIP_DIM> >;
-    #endif
+template class RKNumEntropy<PHILIP_DIM, PHILIP_SPECIES, double, dealii::Triangulation<PHILIP_DIM> >;
+template class RKNumEntropy<PHILIP_DIM, PHILIP_SPECIES, double, dealii::parallel::shared::Triangulation<PHILIP_DIM> >;
+#if PHILIP_DIM != 1
+    template class RKNumEntropy<PHILIP_DIM, PHILIP_SPECIES, double, dealii::parallel::distributed::Triangulation<PHILIP_DIM> >;
 #endif
 } // ODESolver namespace
 } // PHiLiP namespace
