@@ -220,7 +220,7 @@ protected:
     real compute_mixture_internal_energy ( const std::array<real,nstate> &conservative_soln ) const;
 
     // Compute species entropy from temperature and species density
-    std::array<real,nspecies> compute_species_entropy ( const std::array<real,nstate> &conservative_soln ) const;
+    virtual std::array<real,nspecies> compute_species_entropy ( const std::array<real,nstate> &conservative_soln ) const;
 
     // Compute species Gibbs' energy using species entropy and species Cp
     std::array<real,nspecies> compute_species_gibbs_energy ( const std::array<real,nstate> &conservative_soln ) const;

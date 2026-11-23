@@ -24,12 +24,12 @@ set check_same_coords_in_weak_dg = false
 set do_renumber_dofs = false
 
 # numerical fluxes
-#set conv_num_flux = lax_friedrichs
-set use_split_form = true
-set two_point_num_flux_type = KG
-set conv_num_flux = two_point_flux
-set flux_reconstruction = cDG
-set use_inverse_mass_on_the_fly = true
+set conv_num_flux = lax_friedrichs
+#set use_split_form = true
+#set two_point_num_flux_type = KG
+#set conv_num_flux = two_point_flux
+#set flux_reconstruction = cDG
+#set use_inverse_mass_on_the_fly = true
 
 # ODE solver
 subsection ODE solver
@@ -56,6 +56,7 @@ subsection flow_solver
   set adaptive_time_step = true
   set courant_friedrichs_lewy_number = 0.25
   set unsteady_data_table_filename = ms_density_pulse
+  set do_calculate_numerical_entropy = true
   subsection grid
     set grid_left_bound = 0.0
     set grid_right_bound = 10.0
