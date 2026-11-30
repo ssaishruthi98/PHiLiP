@@ -19,7 +19,7 @@ set flux_nodes_type = GLL
 set do_renumber_dofs = false
 set use_split_form = true
 set conv_num_flux = two_point_flux
-set two_point_num_flux_type = Chan
+set two_point_num_flux_type = Ra
 set flux_reconstruction = cDG
 set use_inverse_mass_on_the_fly = true
 set use_weight_adjusted_mass = true
@@ -30,10 +30,10 @@ set check_same_coords_in_weak_dg = false
 set enable_higher_order_vtk_output = true
 
 #limiter flags
-subsection limiter
-  set bound_preserving_limiter = positivity_preservingWang2012
-  set min_density = 1e-13
-end
+#subsection limiter
+#  set bound_preserving_limiter = positivity_preservingWang2012
+#  set min_density = 1e-13
+#end
 
 subsection ODE solver
   set ode_output = verbose
