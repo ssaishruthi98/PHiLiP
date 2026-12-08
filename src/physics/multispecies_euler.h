@@ -63,11 +63,11 @@ public:
     void readspeciesdata(std::string reactionFilename);
 
      /// Computes the entropy variables
-    std::array<real,nstate> compute_entropy_variables (
+    virtual std::array<real,nstate> compute_entropy_variables (
                 const std::array<real,nstate> &conservative_soln) const;
 
     /// Computes the conservative variables from the entropy variables
-    std::array<real,nstate> compute_conservative_variables_from_entropy_variables (
+    virtual std::array<real,nstate> compute_conservative_variables_from_entropy_variables (
                 const std::array<real,nstate> &entropy_var) const;
     
     /// Computes the kinetic energy variables
@@ -209,21 +209,21 @@ protected:
     // Compute species specific enthalpy from temperature
     // Modified by Shruthi - For calorically perfect gas temperature is used to calculate 
     // internal energy which in turn is used to determine enthalpy
-    std::array<real,nspecies> compute_species_specific_enthalpy ( const real temperature ) const;   
+    virtual std::array<real,nspecies> compute_species_specific_enthalpy ( const real temperature ) const;   
 
     // Compute species specific internal energy from temperature
     // Modified by Shruthi - For calorically perfect gas this is given by e = c_v T
-    std::array<real,nspecies> compute_species_specific_internal_energy ( const real temperature ) const;
+    virtual std::array<real,nspecies> compute_species_specific_internal_energy ( const real temperature ) const;
 
     // Compute mixture internal energy
     // Calculate total energy and kinetic energy from conservative_soln and use e = E-k to get internal energy
-    real compute_mixture_internal_energy ( const std::array<real,nstate> &conservative_soln ) const;
+    virtual real compute_mixture_internal_energy ( const std::array<real,nstate> &conservative_soln ) const;
 
     // Compute species entropy from temperature and species density
-    std::array<real,nspecies> compute_species_entropy ( const std::array<real,nstate> &conservative_soln ) const;
+    virtual std::array<real,nspecies> compute_species_entropy ( const std::array<real,nstate> &conservative_soln ) const;
 
     // Compute species Gibbs' energy using species entropy and species Cp
-    std::array<real,nspecies> compute_species_gibbs_energy ( const std::array<real,nstate> &conservative_soln ) const;
+    virtual std::array<real,nspecies> compute_species_gibbs_energy ( const std::array<real,nstate> &conservative_soln ) const;
 public:
     // Compute mixture entropy
     real compute_entropy ( const std::array<real,nstate> &conservative_soln ) const;
@@ -267,7 +267,7 @@ public:
     real compute_ismail_roe_logarithmic_mean(const real val1, const real val2) const;
 
     ///  Evaluates convective flux based on the chosen split form.
-    std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux (
+    virtual std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux (
         const std::array<real,nstate> &conservative_soln1,
         const std::array<real,nstate> &conservative_soln2) const override;
 
@@ -287,14 +287,14 @@ public:
     /** Entropy conserving split form flux of Chandrashekar.
      *  Refer to Gouasmi's thesis, Eq. 4.14  
      *  Derivation details will be included in Shruthi's future paper/thesis*/
-    std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux_chandrashekar (
+    virtual std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux_chandrashekar (
         const std::array<real,nstate> &conservative_soln1,
         const std::array<real,nstate> &conservative_soln2) const;
 
     /** Entropy conserving split form flux of Chandrashekar with Ranocha's fix for KEP.
      *  Refer to Gouasmi's thesis, Eq. 4.14 for Chandrashekar flux 
      *  Derivation details for the KEP fix will be included in Shruthi's future paper/thesis*/
-    std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux_ranocha (
+    virtual std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux_ranocha (
         const std::array<real,nstate> &conservative_soln1,
         const std::array<real,nstate> &conservative_soln2) const;
 
@@ -379,55 +379,52 @@ protected:
     // Algorithm 13 (f_M13): Compute species specific enthalpy from temperature
     // These are computed using the NASA 9-Coefficient Polynomial Parameterization (see McBride et. al, 2002) 
     // Modified by Shruthi
-    std::array<real,nspecies> compute_species_specific_enthalpy ( const real temperature ) const;   
+    std::array<real,nspecies> compute_species_specific_enthalpy ( const real temperature ) const override;   
 
     // Algorithm 14 (f_M14): Compute species specific internal energy from temperature
-    std::array<real,nspecies> compute_species_specific_internal_energy ( const real temperature ) const;
+    std::array<real,nspecies> compute_species_specific_internal_energy ( const real temperature ) const override;
     
     // Compute Cv integral component of the species entropy equation
     // These are computed using the NASA 9-Coefficient Polynomial Parameterization (see McBride et. al, 2002) 
     std::array<real,nspecies> compute_species_entropy_cv_integral ( const real temperature ) const; 
 public:
-    /// Compute numerical entropy function -rho s 
-    real compute_numerical_entropy_function(const std::array<real,nstate> &conservative_soln) const;
-    
-    // Compute mixture entropy
-    real compute_entropy ( const std::array<real,nstate> &conservative_soln ) const;
 
     // Compute species entropy from temperature and species density
-    std::array<real,nspecies> compute_species_entropy ( const std::array<real,nstate> &conservative_soln ) const;
+    std::array<real,nspecies> compute_species_entropy ( const std::array<real,nstate> &conservative_soln ) const override;
 
     // Compute species Gibbs' energy using species entropy and species Cp
-    std::array<real,nspecies> compute_species_gibbs_energy ( const std::array<real,nstate> &conservative_soln ) const;
+    std::array<real,nspecies> compute_species_gibbs_energy ( const std::array<real,nstate> &conservative_soln ) const override;
 
     /// Computes the entropy variables.
     std::array<real,nstate> compute_entropy_variables (
-                const std::array<real,nstate> &conservative_soln) const;
+                const std::array<real,nstate> &conservative_soln) const override;
 
     /// Computes the conservative variables from the entropy variables.
     std::array<real,nstate> compute_conservative_variables_from_entropy_variables (
-                const std::array<real,nstate> &entropy_var) const;
+                const std::array<real,nstate> &entropy_var) const override;
 
     // Algorithm 15 (f_M15): Compute temperature from conservative_soln
-    virtual real compute_temperature ( const std::array<real,nstate> &conservative_soln ) const;
+    real compute_temperature ( const std::array<real,nstate> &conservative_soln ) const override;
 
     // Algorithm 17 (f_M17): Compute mixture pressure from conservative_soln
-    real compute_mixture_pressure ( const std::array<real,nstate> &conservative_soln ) const;
+    real compute_mixture_pressure ( const std::array<real,nstate> &conservative_soln ) const override;
 
     // Algorithm 20 (f_S20): Convert primitive to conservative 
-    virtual std::array<real,nstate> convert_primitive_to_conservative ( const std::array<real,nstate> &primitive_soln ) const; 
+    std::array<real,nstate> convert_primitive_to_conservative ( const std::array<real,nstate> &primitive_soln ) const override; 
 
     // Algorithm 21 (f_S21): Compute species specific heat ratio from conservative_soln
-    virtual std::array<real,nspecies> compute_species_specific_heat_ratio ( const std::array<real,nstate> &conservative_soln ) const;
+    std::array<real,nspecies> compute_species_specific_heat_ratio ( const std::array<real,nstate> &conservative_soln ) const override;
 
     // Compute gamma from conservative_soln
-    virtual real compute_gamma ( const std::array<real,nstate> &conservative_soln ) const;
+    real compute_gamma ( const std::array<real,nstate> &conservative_soln ) const override;
 
     // Compute dP/dT with const rho_k from using temperature (dP/dT_(rho_k) = R_k T)
     std::array<real,nspecies> compute_dP_drho_k ( const real temperature ) const;
 
     // Compute d(rho e)/d(rho_k) with const rho_j \neq k
     std::array<real,nspecies> compute_drho_e_drho_k_at_const_p ( const std::array<real,nspecies> &species_densities, const real density, const real temperature ) const;
+
+    std::array<real,nspecies> compute_energy_flux_sum_term ( const real temp1, const real temp2 ) const;
 
     ///  Evaluates convective flux based on the chosen split form.
     std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux (
@@ -439,14 +436,14 @@ public:
      *  Derivation details will be included in Shruthi's future paper/thesis*/
     std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux_chandrashekar (
         const std::array<real,nstate> &conservative_soln1,
-        const std::array<real,nstate> &conservative_soln2) const;
+        const std::array<real,nstate> &conservative_soln2) const override;
 
     /** Entropy conserving split form flux of Chandrashekar with Ranocha's fix for KEP.
      *  Refer to Gouasmi's thesis, Eq. 4.28 for Chandrashekar flux 
      *  Derivation details for the KEP fix will be included in Shruthi's future paper/thesis*/
     std::array<dealii::Tensor<1,dim,real>,nstate> convective_numerical_split_flux_ranocha (
         const std::array<real,nstate> &conservative_soln1,
-        const std::array<real,nstate> &conservative_soln2) const;
+        const std::array<real,nstate> &conservative_soln2) const override;
 
     /** Approximate pressure equilibrium conserving split form flux of Chan.
      *  Refer to Chan's paper, "Nodal discontinuous Galerkin methods for non-ideal equations..."*/ 

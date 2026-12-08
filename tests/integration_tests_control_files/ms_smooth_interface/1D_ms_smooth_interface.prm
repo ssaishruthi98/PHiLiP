@@ -6,7 +6,7 @@ set dimension = 1
 # Chemical species
 set number_of_species = 2
 set pde_type = multispecies_thermally_perfect_euler
-set chemistry_input_file = ../../chemistry_files/CH4_N2.kinetics
+set chemistry_input_file = ../../chemistry_files/H2_N2.kinetics
 set run_type = flow_simulation
 
 # DG formulation
@@ -22,11 +22,12 @@ set do_renumber_dofs = false
 # numerical fluxes
 #set conv_num_flux = lax_friedrichs
 set use_split_form = true
-set two_point_num_flux_type = Chan
+set two_point_num_flux_type = Chan_log_mean
 set conv_num_flux = two_point_flux
 set flux_reconstruction = cDG
 set use_inverse_mass_on_the_fly = true
 
+set display_multispecies_temperature_warnings = false
 
 # ODE solver
 subsection ODE solver
@@ -54,9 +55,9 @@ subsection flow_solver
   subsection grid
     set grid_left_bound = 0.0
     set grid_right_bound = 1.0
-    set number_of_grid_elements_per_dimension = 200
+    set number_of_grid_elements_per_dimension = 100
     subsection grid_rectangle
-      set number_of_grid_elements_x = 200
+      set number_of_grid_elements_x = 100
     end
   end
 end

@@ -1419,6 +1419,7 @@ dealii::Vector<double> Multispecies_CaloricallyPerfect_Euler<dim,nspecies,nstate
         for (unsigned int d=0; d<dim; ++d) {
             computed_quantities(++current_data_index) = conservative_soln[1+d];
         }
+        const real temp = compute_temperature(conservative_soln);
         // Mixture total energy
         computed_quantities(++current_data_index) = compute_mixture_specific_total_energy(conservative_soln);
         // Mixture internal energy
@@ -1428,9 +1429,9 @@ dealii::Vector<double> Multispecies_CaloricallyPerfect_Euler<dim,nspecies,nstate
         // Dimensional Mixture Pressure
         computed_quantities(++current_data_index) = compute_mixture_pressure(conservative_soln)*(density_ref*(u_ref*u_ref));
         // Non-dimensional temperature
-        computed_quantities(++current_data_index) = compute_temperature(conservative_soln); 
+        computed_quantities(++current_data_index) = temp; 
         // Dimensional temperature
-        computed_quantities(++current_data_index) = compute_dimensional_temperature(compute_temperature(conservative_soln));
+        computed_quantities(++current_data_index) = compute_dimensional_temperature(temp);
         // Mixture specific total enthalpy
         computed_quantities(++current_data_index) = compute_mixture_specific_total_enthalpy(conservative_soln);  
         // Mass fractions
@@ -1444,6 +1445,12 @@ dealii::Vector<double> Multispecies_CaloricallyPerfect_Euler<dim,nspecies,nstate
         for (unsigned int s=0; s<nspecies; ++s) 
         {
             computed_quantities(++current_data_index) = species_densities[s];
+        }
+        // Species internal energies
+        const std::array<real,nspecies> species_e = compute_species_specific_internal_energy(temp);
+        for (unsigned int s=0; s<nspecies; ++s) 
+        {
+            computed_quantities(++current_data_index) = species_e[s];
         }
     }
     if (computed_quantities.size()-1 != current_data_index) {
@@ -1480,6 +1487,9 @@ std::vector<dealii::DataComponentInterpretation::DataComponentInterpretation> Mu
     }
     for (unsigned int s=0; s<nspecies; ++s) {
         interpretation.push_back (DCI::component_is_scalar); // Species densities
+    }
+    for (unsigned int s=0; s<nspecies; ++s) {
+        interpretation.push_back (DCI::component_is_scalar); // Species internal energies
     }
 
     std::vector<std::string> names = post_get_names();
@@ -1519,6 +1529,12 @@ std::vector<std::string> Multispecies_CaloricallyPerfect_Euler<dim,nspecies,nsta
       std::string string_density = "species_density";
       std::string string_species_density = string_density + "_" + this->species_name[s];
       names.push_back (string_species_density);
+    }
+    for (unsigned int s=0; s<nspecies; ++s) 
+    {
+      std::string string_internal_energy = "species_internal_energy";
+      std::string string_species_internal_energy = string_internal_energy + "_" + this->species_name[s];
+      names.push_back (string_species_internal_energy);
     }
 
     return names;
@@ -1726,38 +1742,6 @@ std::array<real,nspecies> Multispecies_ThermallyPerfect_Euler<dim, nspecies, nst
 
     return species_gibbs;
 }
-
-// Compute mixture entropy
-template <int dim, int nspecies, int nstate, typename real>
-inline real Multispecies_ThermallyPerfect_Euler<dim, nspecies, nstate, real>
-::compute_entropy (
-    const std::array<real,nstate> &conservative_soln) const
-{
-    const std::array<real,nspecies> species_entropy = compute_species_entropy(conservative_soln);
-    const std::array<real,nspecies> mass_fractions = this->compute_mass_fractions(conservative_soln);
-
-    const real entropy = this->compute_mixture_from_species(mass_fractions,species_entropy);
-    if(entropy != entropy) {
-        std::cout << "The calculated entropy is NaN - this is likely due to a species having a mass fraction of zero...Aborting." << std::endl;
-        std::abort();
-    }
-
-    return entropy;
-}
-
-template <int dim, int nspecies, int nstate, typename real>
-inline real Multispecies_ThermallyPerfect_Euler<dim,nspecies,nstate,real>
-::compute_numerical_entropy_function ( const std::array<real,nstate> &conservative_soln ) const
-{
-    const real density = conservative_soln[0];
-
-    const real entropy = compute_entropy(conservative_soln);
-
-    const real numerical_entropy_function = - density * entropy;
-
-    return numerical_entropy_function;
-}
-
 
 // Compute the entropy variables from conservative solution
 template <int dim, int nspecies, int nstate, typename real>
@@ -2182,6 +2166,41 @@ std::array<dealii::Tensor<1,dim,real>,nstate> Multispecies_ThermallyPerfect_Eule
     return conv_num_split_flux;
 }
 
+
+template <int dim, int nspecies, int nstate, typename real>
+std::array<real,nspecies> Multispecies_ThermallyPerfect_Euler<dim,nspecies,nstate,real>
+::compute_energy_flux_sum_term ( const real temp1, const real temp2 ) const
+{
+    const real temp_avg = this->compute_average(temp1, temp2);
+    const real temp_sqr_avg = this->compute_average(pow(temp1,2.0),pow(temp2,2.0));
+    const real temp_cubed_avg = this->compute_average(pow(temp1,3.0),pow(temp2,3.0));
+    const real inv_temp_log_mean = this->compute_ismail_roe_logarithmic_mean(pow(temp1,-1.0), pow(temp2,-1.0));
+    const real temp_product_operator = temp1*temp2;
+
+    std::array<real,6> energy_flux_sum_term_coeffs = {{(2.0*temp_cubed_avg*temp_avg + temp_sqr_avg*temp_sqr_avg + 2.0*temp_sqr_avg*temp_avg*temp_avg)*(temp_product_operator/30.0),
+                                                        (4.0*temp_sqr_avg*temp_avg)*(temp_product_operator/20.0),
+                                                        (temp_sqr_avg + 2.0*temp_avg*temp_avg)*(temp_product_operator/12.0),
+                                                        (2.0*temp_avg)*(temp_product_operator/6.0),
+                                                        temp_product_operator/2.0,
+                                                        1.0/inv_temp_log_mean
+                                                        }};
+
+    std::array<real, nspecies> energy_flux_species_sum;
+    for (int ispecies = 0; ispecies < nspecies; ++ispecies) {
+        energy_flux_species_sum[ispecies] = 0.0;
+        real h_ref = 0.0;
+        for(int icoeff = 0; icoeff < 6; ++icoeff) {
+            // Sum them terms
+            energy_flux_species_sum[ispecies] += this->Cp_poly_coeffs[ispecies][icoeff]*energy_flux_sum_term_coeffs[icoeff];
+            h_ref += this->Cp_poly_coeffs[ispecies][icoeff]*pow(1.0, 6.0-icoeff)*pow(6.0-icoeff, -1.0);
+        }
+        energy_flux_species_sum[ispecies] += (this->species_enthalpy_offset[ispecies] - h_ref);
+        energy_flux_species_sum[ispecies] -= this->Rs[ispecies]/inv_temp_log_mean; // overleaf hasnt been updated but this is for Cp -> Cv
+    }
+
+    return energy_flux_species_sum;
+}
+
 template <int dim, int nspecies, int nstate, typename real>
 std::array<dealii::Tensor<1,dim,real>,nstate> Multispecies_ThermallyPerfect_Euler<dim, nspecies, nstate, real>
 ::convective_numerical_split_flux_ranocha(const std::array<real,nstate> &conservative_soln1,
@@ -2387,7 +2406,7 @@ std::array<dealii::Tensor<1,dim,real>,nstate> Multispecies_ThermallyPerfect_Eule
     real rho_e_corrected_avg = rho_e_avg;
     // std::cout << " rho_e_corrected_avg " << rho_e_corrected_avg << std::endl;
     for (int ispecies = 0; ispecies < nspecies; ++ispecies) {
-        rho_e_corrected_avg -= 0.25*((drho_e_drho_k_p_1[ispecies]-drho_e_drho_k_p_2[ispecies])*(species_densities1[ispecies]-species_densities2[ispecies]));
+        rho_e_corrected_avg -= 0.25*((drho_e_drho_k_p_2[ispecies]-drho_e_drho_k_p_1[ispecies])*(species_densities2[ispecies]-species_densities1[ispecies]));
         // std::cout << " rho_e_corrected_avg " << rho_e_corrected_avg << std::endl;
     }
     // std::cout << std::endl;
@@ -2449,6 +2468,7 @@ std::array<dealii::Tensor<1,dim,real>,nstate> Multispecies_ThermallyPerfect_Eule
     const real rho2 = conservative_soln2[0];
     const real temp1 = compute_temperature(conservative_soln1);
     const real temp2 = compute_temperature(conservative_soln2);
+    const std::array<real,nspecies> energy_flux_species_sum = compute_energy_flux_sum_term(temp1, temp2);
 
     const real pressure1 = compute_mixture_pressure(conservative_soln1);
     const real pressure2 = compute_mixture_pressure(conservative_soln2);
@@ -2458,44 +2478,70 @@ std::array<dealii::Tensor<1,dim,real>,nstate> Multispecies_ThermallyPerfect_Eule
     const dealii::Tensor<1,dim,real> vel2 = this->compute_velocities(conservative_soln2);
     dealii::Tensor<1,dim,real> vel_avg;
     real vel_sqr_avg = 0.0;
+    real vel_sqr_avg_ra = 0.0;
 
     for (int d=0; d<dim; ++d) {
         vel_avg[d] = 0.5*(vel1[d]+vel2[d]);
         vel_sqr_avg += 0.5*(vel1[d]*vel2[d]);
+        vel_sqr_avg_ra += 0.5*(vel1[d]*vel1[d] + vel2[d]*vel2[d]);
     }
 
     const real rho_e_1 = rho1*this->compute_mixture_internal_energy(conservative_soln1);
     const real rho_e_2 = rho2*this->compute_mixture_internal_energy(conservative_soln2);
     const real rho_e_avg = this->compute_average(rho_e_1, rho_e_2);
 
-    const std::array<real,nspecies> species_internal_energy1 = compute_species_specific_internal_energy(temp1);
-    const std::array<real,nspecies> species_internal_energy2 = compute_species_specific_internal_energy(temp2);
-    std::array<real,nspecies> species_rho_e_avg;
-    real total_rho_e_avg = 0.0;
+    // std::array<real,nspecies> species_rho_e_avg;
+    // real total_rho_e_avg = 0.0;
 
     const std::array<real,nspecies> species_densities1 = this->compute_species_densities(conservative_soln1);
     const std::array<real,nspecies> species_densities2 = this->compute_species_densities(conservative_soln2);
-    std::array<real,nspecies> species_densities_avg;
-    real total_rho_avg = 0.0;
+    std::array<real,nspecies> log_mean_species_densities;
+    real total_rho_log_mean = 0.0;
     for (int ispecies = 0; ispecies < nspecies; ++ispecies) {
-        species_densities_avg[ispecies] = this->compute_ismail_roe_logarithmic_mean(species_densities1[ispecies],species_densities2[ispecies]);
-        species_rho_e_avg[ispecies] = this->compute_ismail_roe_logarithmic_mean(species_densities1[ispecies]*species_internal_energy1[ispecies],species_densities2[ispecies]*species_internal_energy2[ispecies]);
-        total_rho_avg += species_densities_avg[ispecies];
-        total_rho_e_avg += species_rho_e_avg[ispecies];
+        log_mean_species_densities[ispecies] = this->compute_ismail_roe_logarithmic_mean(species_densities1[ispecies],species_densities2[ispecies]);
+        // species_rho_e_avg[ispecies] = this->compute_ismail_roe_logarithmic_mean(species_densities1[ispecies]*species_internal_energy1[ispecies],species_densities2[ispecies]*species_internal_energy2[ispecies]);
+        total_rho_log_mean += log_mean_species_densities[ispecies];
+        // total_rho_e_avg += species_rho_e_avg[ispecies];
     }
 
     // Calculate derivatives
     const std::array<real, nspecies> drho_e_drho_k_p_1 = compute_drho_e_drho_k_at_const_p(species_densities1,rho1,temp1);
     const std::array<real, nspecies> drho_e_drho_k_p_2 = compute_drho_e_drho_k_at_const_p(species_densities2,rho2,temp2);
+
+    // const std::array<real,nspecies> species_internal_energy1 = compute_species_specific_internal_energy(temp1);
+    // const std::array<real,nspecies> species_internal_energy2 = compute_species_specific_internal_energy(temp2);
+    // real inequality_lhs = 0.0;
+    // real inequality_rhs = 0.0;
+    // for (int ispecies = 0; ispecies < nspecies; ++ispecies) {
+    //     // const real inequality_lhs = 0.25*(drho_e_drho_k_p_2[ispecies]-drho_e_drho_k_p_1[ispecies]);
+    //     // const real inequality_rhs = 0.25*(species_internal_energy2[ispecies]-species_internal_energy1[ispecies]);
+    //     // if (inequality_lhs > inequality_rhs) {
+    //     //     std::cout << " The entropy conservation condition is violated for species..." << ispecies << "....damn it...." << std::endl;
+    //     //     std::cout << " drho_e_drho_k_p_2..." << drho_e_drho_k_p_2[ispecies] << " drho_e_drho_k_p_1..." << drho_e_drho_k_p_1[ispecies] << std::endl;
+    //     //     std::cout << " species_internal_energy2..." << species_internal_energy2[ispecies] << " species_internal_energy1..." << species_internal_energy1[ispecies] << std::endl;
+    //     //     std::abort();
+    //     // }
+    //     inequality_lhs += 0.25*(drho_e_drho_k_p_2[ispecies]-drho_e_drho_k_p_1[ispecies])*(species_densities2[ispecies]-species_densities1[ispecies]);
+    //     inequality_rhs += 0.25*(species_internal_energy2[ispecies]-species_internal_energy1[ispecies])*(species_densities2[ispecies]-species_densities1[ispecies]);
+    // }
+    // if (inequality_lhs > inequality_rhs) {
+    //     std::cout << " The entropy conservation condition is violated....damn it...." << std::endl;
+    //     std::cout << " inequality_lhs " << inequality_lhs << " inequality_rhs " << inequality_rhs << std::endl;
+    //     std::abort();
+    // } else {
+    //     std::cout << " flux check ok!" << std::endl;
+    // }
     real rho_e_corrected_avg = rho_e_avg;
     for (int ispecies = 0; ispecies < nspecies; ++ispecies) {
-        rho_e_corrected_avg -= 0.25*((drho_e_drho_k_p_1[ispecies]-drho_e_drho_k_p_2[ispecies])*(species_densities1[ispecies]-species_densities2[ispecies]));
+        rho_e_corrected_avg -= 0.25*((drho_e_drho_k_p_2[ispecies]-drho_e_drho_k_p_1[ispecies])*(species_densities2[ispecies]-species_densities1[ispecies]));
     }
 
     for (int flux_dim = 0; flux_dim < dim; ++flux_dim)
     {
+        real ranocha_energy_flux = 0.0;
+
         // Density equation
-        conv_num_split_flux[0][flux_dim] = total_rho_avg * vel_avg[flux_dim];
+        conv_num_split_flux[0][flux_dim] = total_rho_log_mean * vel_avg[flux_dim];
 
         // Momentum equation
         for (int velocity_dim=0; velocity_dim<dim; ++velocity_dim){
@@ -2506,17 +2552,38 @@ std::array<dealii::Tensor<1,dim,real>,nstate> Multispecies_ThermallyPerfect_Eule
         // Species density equation
         for (int ispecies = 0; ispecies < nspecies - 1; ++ispecies) {
             const int index = dim+2+ispecies;
-            conv_num_split_flux[index][flux_dim] = species_densities_avg[ispecies] * vel_avg[flux_dim];
+            conv_num_split_flux[index][flux_dim] = log_mean_species_densities[ispecies] * vel_avg[flux_dim];
+
+            ranocha_energy_flux += (energy_flux_species_sum[ispecies]*((this->R_ref*this->temperature_ref)/this->u_ref_sqr)
+                                                        -0.5*vel_sqr_avg_ra) * conv_num_split_flux[index][flux_dim];
         }
         // Add last species contribution to energy flux
-        conv_num_split_flux[dim+1][flux_dim] = (rho_e_corrected_avg + total_rho_avg*vel_sqr_avg) * vel_avg[flux_dim];
+        ranocha_energy_flux += (energy_flux_species_sum[nspecies-1]*((this->R_ref*this->temperature_ref)/this->u_ref_sqr)
+                                                        -0.5*vel_sqr_avg_ra)* (log_mean_species_densities[nspecies-1] * vel_avg[flux_dim]);
+        ranocha_energy_flux +=  total_rho_log_mean*vel_sqr_avg_ra*vel_avg[flux_dim];
+        conv_num_split_flux[dim+1][flux_dim] = (rho_e_corrected_avg + total_rho_log_mean*vel_sqr_avg) * vel_avg[flux_dim];
 
         // compute additional terms from pressure fix
         real pressure_fix = 0.5*(pressure1*vel2[flux_dim]+pressure2*vel1[flux_dim]);
 
         // Energy equation
         conv_num_split_flux[dim+1][flux_dim] += pressure_fix;
+        ranocha_energy_flux += pressure_fix;
+        if (ranocha_energy_flux > conv_num_split_flux[dim+1][flux_dim]) {
+            // std::cout << " ranocha is " << ranocha_energy_flux << " bigger than chan " << conv_num_split_flux[dim+1][flux_dim] << std::endl;
+            conv_num_split_flux[dim+1][flux_dim] = ranocha_energy_flux;
+        }
     }
+
+    // std::array<dealii::Tensor<1,dim,real>,nstate> conv_num_split_flux_ra = this->convective_numerical_split_flux_ranocha(conservative_soln1, conservative_soln2);
+    // for (int flux_dim = 0; flux_dim < dim; ++flux_dim){
+    //     if (conv_num_split_flux[dim+1][flux_dim]+1e-12 < conv_num_split_flux_ra[dim+1][flux_dim]) {
+    //         std::cout << "huh...the modded chan energy flux is less than the ranocha flux....rip!" << std::endl;
+    //         std::cout << std::setprecision(16) << "modded chan " << conv_num_split_flux[dim+1][flux_dim] << " ranocha " << conv_num_split_flux_ra[dim+1][flux_dim] << std::endl;
+    //         std::abort();
+    //     }
+    // }
+    
 
     return conv_num_split_flux;
 }

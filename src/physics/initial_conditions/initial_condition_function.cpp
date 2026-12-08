@@ -1502,7 +1502,7 @@ real InitialConditionFunction_Multispecies_IsentropicVortex<dim,nspecies,nstate,
         const real M = 0.40;
         const real pi = dealii::numbers::PI;
         const real L = 10.0;
-        const real alpha_N2 = 0.50*sin(pi/L*(x-x_0))+0.50;
+        const real alpha_N2 = 0.45*sin(pi/L*(x-x_0))+0.50;
         const real alpha_O2 = 1.0 - alpha_N2;
         const real mixture_gamma = 1.4;
 
@@ -1601,7 +1601,7 @@ real InitialConditionFunction_Multispecies_TaylorGreenVortex<dim,nspecies,nstate
 
     // species density, O2
     if(this->smooth_interface)
-        value = 0.5 + (1.0/16.0)*(cos(x)+1)*(cos(y)+1)*(cos(z)+1);
+        value = 0.5;// + (1.0/16.0)*(cos(x)+1)*(cos(y)+1)*(cos(z)+1);
     else
         value = 0.5 + (1.0/4.0)*tanh(1000.0*(x-pi))*tanh(1000.0*(y-pi))*tanh(1000.0*(z-pi));
 
