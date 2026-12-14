@@ -192,7 +192,7 @@ public:
     std::array<real,nspecies> compute_species_densities ( const std::array<real,nstate> &conservative_soln ) const;
 
     // Algorithm 7 (f_M7): Compute mass fractions from conservative_soln 
-    std::array<real,nspecies> compute_mass_fractions ( const std::array<real,nstate> &conservative_soln ) const;
+    virtual std::array<real,nspecies> compute_mass_fractions ( const std::array<real,nstate> &conservative_soln ) const;
 
 protected:
     // Algorithm 8 (f_M8): Compute mixture property from mass fractions and species properties

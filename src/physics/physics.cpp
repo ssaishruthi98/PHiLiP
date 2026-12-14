@@ -173,6 +173,18 @@ real PhysicsBase<dim,nspecies,nstate,real>
 }
 
 template <int dim, int nspecies, int nstate, typename real>
+std::array<real, nspecies> PhysicsBase<dim,nspecies,nstate,real>
+::compute_mass_fractions ( const std::array<real,nstate> &/*conservative_soln*/ ) const
+{
+    std::cout << "The compute_mass_fractions function has not been implemented for this PDE...Aborting." << std::endl;
+    std::abort();
+
+    std::array<real,nspecies> mass_fractions;
+    std::fill(mass_fractions.begin(), mass_fractions.end(), 0.0);
+    return mass_fractions;
+}
+
+template <int dim, int nspecies, int nstate, typename real>
 real PhysicsBase<dim,nspecies,nstate,real>
 ::compute_entropy ( const std::array<real,nstate> &/*conservative_soln*/ ) const
 {

@@ -236,6 +236,13 @@ void MultispeciesTests<dim, nspecies, nstate>::compute_and_update_integrated_qua
                     std::abort();
                 }
             }
+            std::array<double,nspecies> mass_fractions = multispecies_euler_physics->compute_mass_fractions(soln_state);
+            for (int ispecies = 0; ispecies < nspecies; ++ispecies) {
+                if (mass_fractions[ispecies] < 0) {
+                    std::cout << "Flow Solver Error: density of species #" << ispecies <<" is a nonphysical value - Aborting... " << std::endl << std::flush;
+                    std::abort();
+                }
+            }
 
             std::array<double,nstate> energy_var;
             energy_var = multispecies_euler_physics->compute_kinetic_energy_variables(soln_state);

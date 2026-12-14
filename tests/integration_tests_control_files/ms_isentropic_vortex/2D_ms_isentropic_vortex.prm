@@ -26,7 +26,7 @@ set do_renumber_dofs = false
 # numerical fluxes
 #set conv_num_flux = lax_friedrichs
 set use_split_form = true
-set two_point_num_flux_type = Ra
+set two_point_num_flux_type = Chan_log_mean
 set conv_num_flux = two_point_flux
 set flux_reconstruction = cDG
 set use_inverse_mass_on_the_fly = true
@@ -35,7 +35,7 @@ set display_multispecies_temperature_warnings = false
 # ODE solver
 subsection ODE solver
   #set output_solution_every_x_steps = 20
-  set output_solution_every_dt_time_intervals = 0.2
+  set output_solution_every_dt_time_intervals = 0.02
   set ode_output = quiet
   set ode_solver_type = runge_kutta
   set runge_kutta_method = ssprk3_ex
